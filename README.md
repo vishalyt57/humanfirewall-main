@@ -1,3 +1,19 @@
-# humanfirewall
+# HumanFirewall
 
-[![Open in Bolt](https://bolt.new/static/open-in-bolt.svg)](https://bolt.new/~/sb1-ofuwqz4m)
+AI-powered Psychological Scam Detection System
+
+## Features
+
+- Scam message detection
+- Psychological manipulation analysis
+- Risk scoring
+- Voice input
+- OCR support
+- AI-powered recommendations
+
+## Tech Stack
+
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
