@@ -80,7 +80,7 @@ const FEATURES = [
   },
   {
     icon: Lightbulb,
-    title: 'AI Explanation',
+    title: 'Contextual Explanation',
     desc: 'Plain-English reasoning explains WHY the message is dangerous, citing the tactics it uses.',
     accent: 'text-amber-400',
   },

@@ -4,11 +4,11 @@ import { INTENT_PATTERNS, PSYCHOLOGY_PATTERNS } from '../lib/knowledge';
 
 const PIPELINE = [
   { name: 'Preprocessing', desc: 'Unicode NFKC normalization, emoji semantic tagging, entity extraction (URLs, emails, phones, currencies, OTPs), tokenization.' },
-  { name: 'Intent Detection', desc: 'Lexicon + phrase matching across 18 high-level intents with weighted evidence collection.' },
-  { name: 'Psychology Engine', desc: '12 manipulation tactics — fear, urgency, authority, greed, scarcity, isolation, and more — each scored independently.' },
-  { name: 'Risk Engine', desc: 'Weighted combination of intent + psychology + entity signals, normalized to a 0–100 score with a confidence estimate.' },
-  { name: 'Classification', desc: 'Maps intent + keyword signals to one of 14 scam families with a dominance-based confidence value.' },
-  { name: 'AI Summary', desc: 'Composes a plain-English explanation referencing the top tactics, intents, and entities — explaining WHY, not just WHAT.' },
+  { name: 'Intent Detection', desc: 'Contextual action patterns with negation handling; isolated words and entities do not create malicious intent.' },
+  { name: 'Psychology Engine', desc: 'Contextual manipulation cues are supporting evidence only when a suspicious action is detected.' },
+  { name: 'Risk Engine', desc: 'Weighted action and supporting psychology signals, capped at 100. Extracted entities do not add risk.' },
+  { name: 'Classification', desc: 'Assigns a possible scam family only after a risky action is detected.' },
+  { name: 'Contextual Summary', desc: 'Composes a plain-English explanation referencing the top tactics, intents, and entities — explaining WHY, not just WHAT.' },
 ];
 
 const FUTURE = [

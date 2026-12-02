@@ -1,147 +1,29 @@
-// Scam Classification Engine
-// Maps detected intents + psychology tactics + keyword signals to a scam type.
-
-import type { IntentHit } from '../lib/types';
-import type { PsychologyHit } from '../lib/types';
+// Scenario classification never adds risk. It requires a suspicious action first.
+import type { IntentHit, PsychologyHit } from '../lib/types';
 import type { PreprocessedText } from './preprocessing';
+import { contextText } from './intents';
 
-export interface ScamClassification {
-  scamType: string;
-  confidence: number;
-  signals: string[];
+export interface ScamClassification { scamType: string; confidence: number; signals: string[] }
+export const ALL_SCAM_TYPES = ['Bank Scam', 'UPI Scam', 'Investment Scam', 'Crypto Scam', 'Courier Scam', 'Lottery Scam', 'Job Scam', 'Romance Scam', 'Identity Theft', 'Government Scam', 'Tech Support Scam', 'Gift Card Scam', 'Loan Scam', 'Sextortion', 'Unknown Scam', 'No Scam Detected'];
+
+export function classifyScam(pp: PreprocessedText, hits: IntentHit[], _psychologyHits: PsychologyHit[], score = 100): ScamClassification {
+  const t = contextText(pp);
+  const has = (name: string) => hits.some(h => h.intent === name);
+  const result = (scamType: string): ScamClassification => ({ scamType, confidence: 0, signals: hits.map(h => `intent:${h.intent}`) });
+  if (!hits.length || score <= 20) return result('No Scam Detected');
+  if (has('Threat') && /\b(?:recorded you|private video|webcam|leak the video)\b/.test(t)) return result('Sextortion');
+  if (has('Gift Card')) return result('Gift Card Scam');
+  if (has('Tech Support') || (has('Remote Access') && /\b(?:microsoft|windows|virus|computer is infected)\b/.test(t))) return result('Tech Support Scam');
+  if ((has('Advance Fee') || has('Money Request')) && /\b(?:parcel|customs|courier|fedex|dhl)\b/.test(t)) return result('Courier Scam');
+  if ((has('Reward') || has('Advance Fee')) && /\b(?:lottery|jackpot|winnings|lucky draw)\b/.test(t)) return result('Lottery Scam');
+  if ((has('Money Request') || has('Advance Fee') || has('Reward')) && /\b(?:job|work[- ]from[- ]home|daily tasks|recruitment)\b/.test(t)) return result('Job Scam');
+  if ((has('Advance Fee') || has('Verification')) && /\b(?:loan|disburse|disbursement)\b/.test(t)) return result('Loan Scam');
+  if ((has('Verification') || has('Advance Fee') || has('Threat')) && /\b(?:subsidy|pm kisan|government scheme|ministry of finance)\b/.test(t)) return result('Government Scam');
+  if ((has('Investment') || has('Money Request')) && /\b(?:bitcoin|crypto|binance|usdt|ethereum)\b/.test(t)) return result('Crypto Scam');
+  if (has('Investment')) return result('Investment Scam');
+  if (has('Money Request') && /\b(?:i love you|my darling|my soulmate|marry you|miss you)\b/.test(t)) return result('Romance Scam');
+  if ((has('OTP') || has('Money Request') || has('Verification')) && /\b(?:upi|gpay|phonepe|paytm|scan qr)\b/.test(t)) return result('UPI Scam');
+  if ((has('OTP') || has('Verification') || has('Threat')) && /\b(?:bank|account|otp|debit card|credit card|cvv|pin)\b/.test(t)) return result('Bank Scam');
+  if (has('OTP') || has('Verification')) return result('Identity Theft');
+  return result('Unknown Scam');
 }
-
-interface ScamDef {
-  name: string;
-  intents: string[];
-  keywords: string[];
-  minIntents?: number;
-}
-
-const SCAM_TYPES: ScamDef[] = [
-  {
-    name: 'Bank Scam',
-    intents: ['Bank', 'Money Request', 'OTP', 'Verification'],
-    keywords: ['bank', 'account', 'debit', 'credit', 'upi', 'ifsc', 'cheque', 'transaction'],
-  },
-  {
-    name: 'UPI Scam',
-    intents: ['Money Request', 'OTP', 'Bank'],
-    keywords: ['upi', 'gpay', 'phonepe', 'paytm', 'bhim', 'upi id', 'scan qr', 'payment link'],
-  },
-  {
-    name: 'Investment Scam',
-    intents: ['Investment', 'Reward', 'Urgency'],
-    keywords: ['invest', 'trading', 'return', 'profit', 'broker', 'stock', 'portfolio', 'doubled'],
-  },
-  {
-    name: 'Crypto Scam',
-    intents: ['Crypto', 'Investment', 'Remote Access'],
-    keywords: ['bitcoin', 'crypto', 'ethereum', 'wallet', 'binance', 'metamask', 'seed phrase', 'usdt'],
-  },
-  {
-    name: 'Courier Scam',
-    intents: ['Delivery', 'Money Request', 'Threat'],
-    keywords: ['parcel', 'courier', 'package', 'customs', 'fedex', 'dhl', 'shipment', 'delivery'],
-  },
-  {
-    name: 'Lottery Scam',
-    intents: ['Lottery', 'Reward', 'Money Request'],
-    keywords: ['lottery', 'lucky draw', 'jackpot', 'winner', 'prize', 'raffle'],
-  },
-  {
-    name: 'Job Scam',
-    intents: ['Money Request', 'Reward', 'Verification'],
-    keywords: ['job', 'work from home', 'part time', 'salary', 'hiring', 'recruitment', 'task', 'commission', 'data entry'],
-  },
-  {
-    name: 'Romance Scam',
-    intents: ['Romance', 'Money Request', 'Emotion'],
-    keywords: ['love', 'darling', 'soulmate', 'relationship', 'miss you', 'marry', 'dating'],
-  },
-  {
-    name: 'Identity Theft',
-    intents: ['KYC', 'Verification', 'Remote Access'],
-    keywords: ['aadhaar', 'pan', 'identity', 'document', 'kyc', 'personal details', 'ssn'],
-  },
-  {
-    name: 'Government Scam',
-    intents: ['Government', 'Threat', 'Verification'],
-    keywords: ['government', 'income tax', 'rbi', 'gst', 'scheme', 'subsidy', 'ministry', 'official'],
-  },
-  {
-    name: 'Tech Support Scam',
-    intents: ['Tech Support', 'Remote Access', 'Threat'],
-    keywords: ['microsoft', 'windows', 'virus', 'malware', 'support', 'hacked', 'pop-up', 'error code'],
-  },
-  {
-    name: 'Gift Card Scam',
-    intents: ['Gift Card', 'Money Request', 'Reward'],
-    keywords: ['gift card', 'amazon card', 'itunes card', 'google play card', 'steam card', 'voucher', 'redeem'],
-  },
-  {
-    name: 'Loan Scam',
-    intents: ['Loan', 'Money Request', 'Verification'],
-    keywords: ['loan', 'emi', 'sanctioned', 'processing fee', 'instant loan', 'credit score', 'disbursement'],
-  },
-  {
-    name: 'Sextortion',
-    intents: ['Sextortion', 'Threat', 'Isolation'],
-    keywords: ['webcam', 'recorded', 'private video', 'leaked', 'nude', 'explicit', 'camera'],
-  },
-];
-
-export function classifyScam(
-  pp: PreprocessedText,
-  intentHits: IntentHit[],
-  _psychologyHits: PsychologyHit[],
-): ScamClassification {
-  const intentNames = new Set(intentHits.map((h) => h.intent));
-  const text = ` ${pp.normalized} `;
-  const tokenSet = new Set(pp.tokens);
-
-  let best: { name: string; score: number; signals: string[] } = {
-    name: 'Unknown Scam',
-    score: 0,
-    signals: [],
-  };
-
-  for (const def of SCAM_TYPES) {
-    let score = 0;
-    const signals: string[] = [];
-
-    for (const intent of def.intents) {
-      if (intentNames.has(intent)) {
-        score += 2;
-        signals.push(`intent:${intent}`);
-      }
-    }
-    for (const kw of def.keywords) {
-      if (kw.includes(' ')) {
-        if (text.includes(kw)) {
-          score += 1;
-          signals.push(`kw:${kw}`);
-        }
-      } else if (tokenSet.has(kw)) {
-        score += 1;
-        signals.push(`kw:${kw}`);
-      }
-    }
-
-    if (score > best.score) {
-      best = { name: def.name, score, signals };
-    }
-  }
-
-  // Confidence: how dominant the best match is. Scale 0..1.
-  const totalIntentMatches = best.signals.filter((s) => s.startsWith('intent:')).length;
-  const confidence = Math.min(1, (best.score / 8) * (0.5 + totalIntentMatches * 0.2));
-
-  return {
-    scamType: best.score === 0 ? 'Unknown Scam' : best.name,
-    confidence: Number.isFinite(confidence) ? Number(confidence.toFixed(3)) : 0,
-    signals: best.signals.slice(0, 8),
-  };
-}
-
-export const ALL_SCAM_TYPES = SCAM_TYPES.map((s) => s.name).concat(['Unknown Scam']);

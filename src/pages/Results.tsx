@@ -200,7 +200,7 @@ export default function Results() {
           <RiskGauge score={r.score} riskLevel={r.riskLevel} />
           <div className="mt-4 flex items-center gap-2 text-sm text-slate-400">
             <Target className="h-4 w-4 text-accent-cyan" />
-            Confidence: <span className="font-600 text-white">{Math.round(r.confidence * 100)}%</span>
+            Heuristic confidence: <span className="font-600 text-white">{Math.round(r.confidence * 100)}%</span>
           </div>
           <div className="mt-1 flex items-center gap-2 text-sm text-slate-400">
             <ShieldAlert className="h-4 w-4" style={{ color }} />
@@ -211,7 +211,7 @@ export default function Results() {
         <Card hover={false} className="lg:col-span-2">
           <div className="flex items-center gap-2">
             <Brain className="h-5 w-5 text-accent-cyan" />
-            <h2 className="font-display text-lg font-600 text-white">AI Explanation</h2>
+            <h2 className="font-display text-lg font-600 text-white">Contextual Explanation</h2>
           </div>
           <p className="mt-3 text-sm leading-relaxed text-slate-300">{r.reasoning}</p>
 

@@ -1,130 +1,27 @@
-// Psychology Engine
-// Detects psychological manipulation tactics used by social engineers:
-// fear, urgency, authority, greed, trust, scarcity, isolation, curiosity,
-// emotion, reciprocity, loss aversion, social proof.
-
-import type { PsychologyHit } from '../lib/types';
+// Manipulation patterns are evaluated only alongside a detected action.
+import type { IntentHit, PsychologyHit } from '../lib/types';
 import type { PreprocessedText } from './preprocessing';
+import { affirmativeText, contextText, detectIntents } from './intents';
 
-interface TacticDef {
-  tactic: string;
-  weight: number;
-  keywords: string[];
-  phrases?: string[];
-}
-
-const TACTICS: TacticDef[] = [
-  {
-    tactic: 'Fear',
-    weight: 18,
-    keywords: ['fear', 'afraid', 'scared', 'danger', 'threat', 'suspend', 'block', 'arrest', 'police', 'legal', 'court', 'lose', 'loss', 'fraud'],
-    phrases: ['you will be arrested', 'account will be suspended', 'legal action', 'you will lose', 'criminal case', 'you are in danger'],
-  },
-  {
-    tactic: 'Urgency',
-    weight: 17,
-    keywords: ['urgent', 'immediately', 'now', 'asap', 'hurry', 'quick', 'expires', 'deadline', 'limited', 'today', 'within hours', 'right now'],
-    phrases: ['act now', 'within 24 hours', 'before it expires', 'last chance', 'do it now', 'hurry up', 'right away'],
-  },
-  {
-    tactic: 'Authority',
-    weight: 16,
-    keywords: ['official', 'government', 'bank', 'manager', 'officer', 'executive', 'department', 'ministry', 'rbi', 'irs', 'police', 'cyber', 'verify', 'authorized'],
-    phrases: ['i am calling from', 'this is the bank', 'official notice', 'government official', 'i am from the police', 'authorized officer'],
-  },
-  {
-    tactic: 'Greed',
-    weight: 14,
-    keywords: ['win', 'prize', 'reward', 'money', 'cash', 'profit', 'return', 'bonus', 'free', 'double', 'guaranteed', 'rich', 'lucky'],
-    phrases: ['double your money', 'guaranteed return', 'you have won', 'free cash', 'high profit', 'get rich'],
-  },
-  {
-    tactic: 'Trust',
-    weight: 12,
-    keywords: ['trust', 'honest', 'genuine', 'verified', 'official', 'safe', 'secure', 'guarantee', 'promise', 'dear', 'friend', 'sir', 'madam'],
-    phrases: ['trust me', 'i am genuine', 'verified seller', '100 safe', 'i promise', 'my dear friend'],
-  },
-  {
-    tactic: 'Scarcity',
-    weight: 12,
-    keywords: ['limited', 'only', 'few', 'stock', 'left', 'last', 'expires', 'today only', 'one time', 'rare', 'first come'],
-    phrases: ['only a few left', 'limited time', 'today only', 'one time offer', 'first come first serve', 'only today'],
-  },
-  {
-    tactic: 'Isolation',
-    weight: 14,
-    keywords: ['secret', 'don\'t tell', 'dont tell', 'confidential', 'private', 'alone', 'only you', 'nobody else', 'hide', 'between us', 'don\'t share'],
-    phrases: ['don\'t tell anyone', 'keep it secret', 'between us', 'don\'t share', 'only you can help', 'don\'t inform family'],
-  },
-  {
-    tactic: 'Curiosity',
-    weight: 8,
-    keywords: ['see', 'check', 'open', 'view', 'reveal', 'surprise', 'secret', 'hidden', 'leaked', 'exposed', 'click', 'discover'],
-    phrases: ['click to see', 'open this', 'see what happens', 'you won\'t believe', 'leaked video', 'hidden truth'],
-  },
-  {
-    tactic: 'Emotion',
-    weight: 12,
-    keywords: ['love', 'miss', 'family', 'child', 'mother', 'father', 'sick', 'hospital', 'accident', 'emergency', 'help', 'please', 'cry', 'death'],
-    phrases: ['my mother is sick', 'in the hospital', 'please help me', 'i miss you', 'family emergency', 'my child is sick'],
-  },
-  {
-    tactic: 'Reciprocity',
-    weight: 10,
-    keywords: ['gift', 'free', 'bonus', 'reward', 'help you', 'favor', 'return', 'because i helped', 'small favor'],
-    phrases: ['i helped you', 'return the favor', 'small favor', 'i will give you', 'free gift for you', 'as a reward'],
-  },
-  {
-    tactic: 'Loss Aversion',
-    weight: 14,
-    keywords: ['lose', 'loss', 'forfeit', 'cancel', 'deactivate', 'expire', 'block', 'discontinue', 'miss out', 'gone'],
-    phrases: ['you will lose', 'account will be closed', 'don\'t miss out', 'will be forfeited', 'will be cancelled', 'lose your money'],
-  },
-  {
-    tactic: 'Social Proof',
-    weight: 10,
-    keywords: ['others', 'everyone', 'many', 'thousands', 'people', 'customers', 'rated', 'reviews', 'trusted by', 'join'],
-    phrases: ['thousands have joined', 'everyone is using', 'trusted by millions', '5 star rated', 'many people have', 'join thousands'],
-  },
+const TACTICS: { tactic: string; weight: number; patterns: RegExp[] }[] = [
+  { tactic: 'Fear', weight: 16, patterns: [/\b(?:will be (?:arrested|suspended|blocked|closed|cancelled|canceled)|legal action|i will leak|failure to (?:verify|pay|comply) will)\b/] },
+  { tactic: 'Urgency', weight: 15, patterns: [/\b(?:act (?:now|fast)|pay (?:now|immediately)|do it now|within \d+ hours|last chance|please hurry|urgently|this is urgent|(?:share|send|provide|verify|transfer)\b[^.!?;]{0,45}\b(?:immediately|right now))\b/] },
+  { tactic: 'Authority', weight: 12, patterns: [/\b(?:this is (?:the|your) (?:state bank|bank|hr department|police)|official notice from the ministry|i am (?:calling )?from (?:the bank|the police|microsoft))\b/] },
+  { tactic: 'Greed', weight: 13, patterns: [/\b(?:guaranteed (?:daily )?(?:profit|returns?)|double (?:your money|it)|claim your prize|you have won)\b/] },
+  { tactic: 'Trust', weight: 9, patterns: [/\b(?:trust me|i am genuine|i promise (?:you|to)|i will reimburse you)\b/] },
+  { tactic: 'Scarcity', weight: 10, patterns: [/\b(?:limited (?:time offer|slots left)|only \d+ (?:spots|slots) left|first \d+ people only|last chance)\b/] },
+  { tactic: 'Isolation', weight: 16, patterns: [/\b(?:do not|don't|never)\s+(?:tell|inform|contact)\s+(?:anyone|your family|your friends|the police|your bank)\b|\b(?:keep (?:this|it) (?:secret|confidential)|this is our secret|between us only)\b/] },
+  { tactic: 'Emotion', weight: 12, patterns: [/\b(?:my mother is sick|my child is sick|family emergency|need .{0,45} for (?:her|his|their) surgery|i love you.{0,50}marry you)\b/] },
+  { tactic: 'Loss Aversion', weight: 12, patterns: [/\b(?:forfeit your winnings|will cancel the subsidy|you will lose your money|permanent account block)\b/] },
+  { tactic: 'Social Proof', weight: 8, patterns: [/\b(?:thousands have joined|everyone is making money|trusted by millions)\b/] },
 ];
 
-export function detectPsychology(pp: PreprocessedText): PsychologyHit[] {
-  const hits: PsychologyHit[] = [];
-  const text = ` ${pp.normalized} `;
-  const tokenSet = new Set(pp.tokens);
-
-  for (const def of TACTICS) {
-    const evidence: string[] = [];
-    let matched = false;
-
-    for (const phrase of def.phrases ?? []) {
-      if (text.includes(phrase)) {
-        evidence.push(phrase);
-        matched = true;
-      }
-    }
-    for (const kw of def.keywords) {
-      if (kw.includes(' ')) {
-        if (text.includes(kw)) {
-          evidence.push(kw);
-          matched = true;
-        }
-      } else if (tokenSet.has(kw)) {
-        evidence.push(kw);
-        matched = true;
-      }
-    }
-
-    if (matched) {
-      hits.push({
-        tactic: def.tactic,
-        weight: def.weight,
-        evidence: Array.from(new Set(evidence)).slice(0, 6),
-      });
-    }
-  }
-
-  return hits;
+export function detectPsychology(pp: PreprocessedText, intents: IntentHit[] = detectIntents(pp)): PsychologyHit[] {
+  if (!intents.length) return [];
+  return TACTICS.flatMap(rule => {
+    const text = rule.tactic === 'Isolation' ? contextText(pp) : affirmativeText(pp);
+    const evidence = rule.patterns.flatMap(p => { const m = text.match(p); return m ? [m[0]] : []; });
+    return evidence.length ? [{ tactic: rule.tactic, weight: rule.weight, evidence }] : [];
+  });
 }
-
-export const ALL_TACTIC_NAMES = TACTICS.map((d) => d.tactic);
+export const ALL_TACTIC_NAMES = TACTICS.map(r => r.tactic);

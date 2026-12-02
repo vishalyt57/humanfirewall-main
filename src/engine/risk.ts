@@ -22,7 +22,7 @@ export function riskLevelFromScore(score: number): RiskLevel {
 }
 
 const RECOMMENDATIONS: Record<RiskLevel, string> = {
-  safe: 'No significant manipulation detected. Continue normal caution and never share OTPs, PINs, or passwords with anyone.',
+  safe: 'No significant risky action detected in this text. This does not verify the sender. Continue normal caution and never share OTPs, PINs, or passwords with anyone.',
   low: 'Minor manipulation signals present. Verify the sender through an official channel before taking any action. Do not click unfamiliar links.',
   moderate: 'Multiple manipulation tactics detected. Stop and verify independently. Do not share personal or financial information. Contact the official helpline using a verified number.',
   high: 'Strong psychological manipulation detected. Do not respond, pay, or share any information. Report this conversation to the cybercrime helpline (1930 in India) and block the sender.',
@@ -49,7 +49,7 @@ function buildTimeline(
   // Order: entities first (factual), then intents (tactical), then psychology (manipulation).
   let offset = 60;
   if (entities.urls.length > 0) {
-    push(offset, `Suspicious link detected: ${entities.urls[0]}`, 'warning');
+    push(offset, `Unverified link extracted: ${entities.urls[0]}`, 'info');
     offset += 10;
   }
   if (entities.phones.length > 0) {
@@ -57,7 +57,7 @@ function buildTimeline(
     offset += 10;
   }
   if (entities.currencies.length > 0) {
-    push(offset, `Money reference: ${entities.currencies.slice(0, 2).join(', ')}`, 'warning');
+    push(offset, `Money reference: ${entities.currencies.slice(0, 2).join(', ')}`, 'info');
     offset += 10;
   }
   for (const h of intentHits.slice(0, 5)) {
@@ -79,27 +79,12 @@ export function assessRisk(
   const intentSum = intentHits.reduce((acc, h) => acc + h.weight, 0);
   const psychSum = psychologyHits.reduce((acc, h) => acc + h.weight, 0);
 
-  // Entity bonuses — URLs, phones, and currencies in a manipulation context raise risk.
-  let entityBonus = 0;
-  if (pp.entities.urls.length > 0) entityBonus += 6 * Math.min(pp.entities.urls.length, 2);
-  if (pp.entities.phones.length > 0) entityBonus += 4;
-  if (pp.entities.currencies.length > 0) entityBonus += 4;
-  if (pp.entities.emails.length > 0) entityBonus += 2;
-
-  // Combined weighted score. Intents weighted slightly higher than psychology.
-  const raw = intentSum * 1.2 + psychSum * 0.9 + entityBonus;
-
-  // Normalize to 0..100 with a soft cap.
-  const score = Math.max(0, Math.min(100, Math.round(raw * 1.1)));
+  // Entity extraction is informational; it never increases risk.
+  // Psychology is supporting evidence only. No risky action => no risk score.
+  const score = Math.min(100, Math.round(intentSum + (intentHits.length ? Math.min(35, psychSum) : 0)));
   const riskLevel = riskLevelFromScore(score);
-
-  // Confidence: based on signal density vs. text length, capped.
-  const signalCount = intentHits.length + psychologyHits.length;
-  const lenFactor = Math.min(1, pp.tokens.length / 40);
-  const confidence = Math.min(
-    0.99,
-    Math.max(0.15, (0.35 + signalCount * 0.08) * (0.5 + lenFactor * 0.5)),
-  );
+  // Heuristic signal-strength estimate, not a calibrated model probability.
+  const confidence = intentHits.length ? Math.min(0.9, 0.45 + intentHits.length * 0.08 + psychologyHits.length * 0.04) : 0.6;
 
   const threatTimeline = buildTimeline(intentHits, psychologyHits, pp.entities);
 

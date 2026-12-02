@@ -28,7 +28,7 @@ const GROUPS = [
       { icon: Brain, title: '12 Psychology Tactics', desc: 'Fear, urgency, authority, greed, trust, scarcity, isolation, curiosity, emotion, reciprocity, loss aversion, social proof — each scored independently.' },
       { icon: ScanFace, title: '14 Scam Classifications', desc: 'Bank, UPI, investment, courier, lottery, job, crypto, romance, identity theft, government, tech support, gift card, loan, sextortion.' },
       { icon: Gauge, title: 'Weighted Risk Score', desc: 'Transparent 0–100 score with confidence and a clear recommendation. Five risk levels: safe, low, moderate, high, critical.' },
-      { icon: Lightbulb, title: 'AI Explanation', desc: 'Plain-English reasoning explains WHY the message is dangerous — citing the specific tactics and intents detected.' },
+      { icon: Lightbulb, title: 'Contextual Explanation', desc: 'Plain-English reasoning explains WHY the message is dangerous — citing the specific tactics and intents detected.' },
     ],
   },
   {
